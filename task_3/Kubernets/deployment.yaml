@@ -1,0 +1,70 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: serverless-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: serverless-redis
+  template:
+    metadata:
+      labels:
+        app: serverless-redis
+    spec:
+      containers:
+      - name: serverless-redis
+        image: samuelbrisio/runtime:latest
+        imagePullPolicy: Always
+        command: ["sh", "-c", "python /app/Awesome_runtime.py"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 300Mi
+        volumeMounts:
+        - name: pyfile
+          mountPath: "/opt/usermodule.py"
+          subPath: pyfile
+        - name: zipfile
+          mountPath: "/opt/zipfile.zip"
+          subPath: zipfile.zip
+        env:
+        - name: REDIS_HOST
+          value: "192.168.121.171"
+        - name: REDIS_PORT
+          value: "6379"
+        - name: PYFILE_PATH
+          value: "/opt/usermodule.py"
+        - name: ZIPFILE_PATH
+          value: "/opt/zipfile.zip"
+        - name: REDIS_INPUT_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: inputkey
+              key: REDIS_INPUT_KEY
+        - name: REDIS_OUTPUT_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: outputkey
+              key: REDIS_OUTPUT_KEY
+        - name: REDIS_MONITORING_PERIOD
+          valueFrom:
+            configMapKeyRef:
+              name: redis-config
+              key: REDIS_MONITORING_PERIOD
+        - name: FUNCTION_HANDLER
+          valueFrom:
+            configMapKeyRef:
+              name: handler-name
+              key: FUNCTION_HANDLER
+      volumes:
+      - name: pyfile
+        configMap:
+          name: pyfile
+      - name: zipfile
+        configMap:
+          name: zipfile
+          items:
+          - key: zipfile
+            path: zipfile.zip

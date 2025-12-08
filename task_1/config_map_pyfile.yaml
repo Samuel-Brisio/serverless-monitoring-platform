@@ -1,0 +1,31 @@
+apiVersion: v1
+data:
+  pyfile: "from datetime import datetime\nimport time\nimport math\nimport logging\nlogger
+    = logging.getLogger(__name__)\n\n\ndef update_moving_average(env, key, new_value,
+    dt=1.0, window_sec=60.0):\n    alpha = 1 - math.exp(-dt / window_sec)\n    # alpha
+    = 2 / (window_sec + 1)  # alternative smoothing factor\n\n    if key not in env:\n
+    \       # first sample initializes the average\n        env[key] = new_value\n
+    \   else:\n        # exponential moving average update\n        env[key] = alpha
+    * new_value + (1 - alpha) * env[key]\n\n    return env[key]\n\n\ndef handler(input:
+    dict, context: object) -> dict[str, any]:\n    ret = {}\n    for key, value in
+    input.items():\n        logger.debug(f\"Input metric - {key}: {value}\")\n        print(f\"{key}:
+    {value}\")\n    \n    # Calculate percent-network-egress\n    ingress_bytes =
+    input[\"net_io_counters_eth0-bytes_sent\"]\n    egress_bytes = input[\"net_io_counters_eth0-bytes_recv\"]\n
+    \   \n    ret['percent-network-egress'] = egress_bytes / (ingress_bytes + egress_bytes)
+    * 100 if (ingress_bytes + egress_bytes) > 0 else 0\n    \n    # the percentage
+    of memory caching content (given by the cached and buffer memory areas). \n    cached_memory
+    = input[\"virtual_memory-cached\"]\n    buffer_memory = input[\"virtual_memory-buffers\"]\n
+    \   total_memory = input[\"virtual_memory-total\"]\n    ret['percent-memory-cached']
+    = (cached_memory + buffer_memory) / total_memory * 100 if total_memory > 0 else
+    0\n    \n    # The average CPU usage across all cores.\n    cpu_cores = {key.split(sep=\"-\")[1]:input[key]
+    for key in input if key.startswith(\"cpu_percent-\")}\n    for core, usage in
+    cpu_cores.items():\n        avg_key = f'avg-util-cpu{core}-60sec'\n        avg_usage
+    = update_moving_average(context.env, avg_key, usage, dt=0.1, window_sec=60.0)\n
+    \       ret[avg_key] = avg_usage\n        \n    return ret\n"
+kind: ConfigMap
+metadata:
+  creationTimestamp: "2025-12-05T18:20:52Z"
+  name: pyfile
+  namespace: samueljesus
+  resourceVersion: "29183546"
+  uid: 108ad52d-f5df-46aa-8140-0209960f8685
